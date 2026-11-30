@@ -129,7 +129,7 @@ const animals = [
 ];
 function loadAnimal() {
   const today = new Date();
-  const dayOfYear = Math.floor((today - new Date(today.getFullYear(), 0, 0)) / 86400000);
+  const dayOfYear = Math.floor((today - new Date(today.getFullYear(), 0, 0)) / 86400000) + 3;
   const animal = animals[dayOfYear % animals.length];
   const img = document.getElementById("animal-img");
   img.src = animal.img;
