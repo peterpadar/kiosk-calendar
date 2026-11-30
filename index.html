@@ -21,13 +21,13 @@
   .event-title { font-size: 1.35rem; font-weight: 600; line-height: 1.3; }
   .no-events { font-size: 1.2rem; color: #888; padding: 20px; text-align: center; }
   #cal-iframe { width: 100%; height: 100%; border: none; display: none; }
-  aside { width: 300px; flex-shrink: 0; background: #fff; border-left: 1px solid #e5e5ea; padding: 12px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
+  aside { width: 320px; flex-shrink: 0; background: #fff; border-left: 1px solid #e5e5ea; padding: 16px; display: flex; flex-direction: column; gap: 16px; overflow-y: auto; }
   .section h2 { font-size: 0.95rem; margin-bottom: 6px; color: #6e6e73; font-weight: 500; }
   .weather-main { text-align: center; }
   #temp { font-size: 2.6rem; font-weight: 300; }
   #desc { font-size: 1rem; margin: 2px 0 4px; }
   #weather-extra { font-size: 0.9rem; color: #444; min-height: 1.2em; }
-  #weatherChart { height: 110px !important; margin-top: 6px; }
+  #weatherChart { height: 160px !important; margin-top: 8px; }
   #animal-img { width: 100%; max-width: 220px; border-radius: 12px; display: block; margin: 0 auto; }
   .animal-name { text-align: center; font-size: 1rem; margin-top: 4px; font-weight: 500; }
   #tasks { list-style: none; }
@@ -71,7 +71,7 @@
 </main>
 <script>
 const CAL_ID = "66d397498cf138ce71cbac68033b872a3f4f95dbd2f71594b0f2cd4f84f758f2@group.calendar.google.com";
-const ICS_URL = "https://calendar.google.com/calendar/ical/" + encodeURIComponent(CAL_ID) + "/public/basic.ics";
+const ICS_URL = "https://api.allorigins.win/raw?url=" + encodeURIComponent("https://calendar.google.com/calendar/ical/" + CAL_ID + "/public/basic.ics");
 const TZ = "Europe/Budapest";
 function setView(mode) {
   const eventsEl = document.getElementById("events");
