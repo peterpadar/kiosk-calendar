@@ -65,10 +65,24 @@
 <script>
 const CAL_ID = "66d397498cf138ce71cbac68033b872a3f4f95dbd2f71594b0f2cd4f84f758f2@group.calendar.google.com";
 const TZ = "Europe/Budapest";
+function todayStr() {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return y + m + day;
+}
 function setView(mode) {
-  const base = `https://calendar.google.com/calendar/embed?src=${encodeURIComponent(CAL_ID)}&ctz=${TZ}&mode=`;
-  const views = { day: "AGENDA", week: "WEEK" };
-  document.getElementById("cal").src = base + (views[mode] || "AGENDA") + "&showTitle=0&showNav=1&showDate=1&showPrint=0&showTabs=0&showCalendars=0";
+  const base = `https://calendar.google.com/calendar/embed?src=${encodeURIComponent(CAL_ID)}&ctz=${TZ}`;
+  const extra = "&showTitle=0&showNav=1&showDate=1&showPrint=0&showTabs=0&showCalendars=0&showTz=0";
+  let src;
+  if (mode === "day") {
+    const t = todayStr();
+    src = base + "&mode=AGENDA&dates=" + t + "/" + t + extra;
+  } else {
+    src = base + "&mode=WEEK" + extra;
+  }
+  document.getElementById("cal").src = src;
   document.getElementById("btn-day").classList.toggle("active", mode === "day");
   document.getElementById("btn-week").classList.toggle("active", mode === "week");
 }
@@ -174,10 +188,7 @@ loadTasks();
 setInterval(() => {
   loadWeather();
   loadTasks();
-  const iframe = document.getElementById("cal");
-  const src = iframe.src;
-  iframe.src = "";
-  setTimeout(() => { iframe.src = src; }, 100);
+  setView(document.getElementById("btn-day").classList.contains("active") ? "day" : "week");
 }, 5 * 60 * 1000);
 </script>
 </body>
