@@ -10,32 +10,35 @@
   html, body { height: 100%; font-family: system-ui, -apple-system, sans-serif; background: #f5f5f7; color: #1d1d1f; overflow: hidden; }
   body { display: flex; flex-direction: column; }
   header { background: #fff; padding: 10px 16px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 1px 4px rgba(0,0,0,0.08); flex-shrink: 0; }
-  h1 { font-size: 1.3rem; font-weight: 600; }
+  h1 { font-size: 1.4rem; font-weight: 600; }
   .controls button { background: #007aff; color: white; border: none; padding: 8px 14px; margin-left: 6px; border-radius: 8px; font-size: 0.95rem; cursor: pointer; }
   .controls button.active { background: #0051d5; }
   main { flex: 1; display: flex; min-height: 0; }
-  #calendar-container { flex: 1; min-width: 0; background: white; }
-  #calendar-container iframe { width: 100%; height: 100%; border: none; }
+  #calendar-container { flex: 1; min-width: 0; background: white; overflow-y: auto; padding: 12px 16px; }
+  #events { display: flex; flex-direction: column; gap: 10px; }
+  .event { background: #f0f4ff; border-left: 5px solid #007aff; border-radius: 10px; padding: 14px 16px; }
+  .event-time { font-size: 0.95rem; color: #555; margin-bottom: 4px; }
+  .event-title { font-size: 1.35rem; font-weight: 600; line-height: 1.3; }
+  .no-events { font-size: 1.2rem; color: #888; padding: 20px; text-align: center; }
+  #cal-iframe { width: 100%; height: 100%; border: none; display: none; }
   aside { width: 300px; flex-shrink: 0; background: #fff; border-left: 1px solid #e5e5ea; padding: 12px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
   .section h2 { font-size: 0.95rem; margin-bottom: 6px; color: #6e6e73; font-weight: 500; }
-  #temp { font-size: 2.2rem; font-weight: 300; text-align: center; }
-  #desc { text-align: center; margin-bottom: 6px; font-size: 0.95rem; }
-  #weatherChart { height: 120px !important; }
-  #animal-img { width: 100%; max-width: 240px; border-radius: 12px; display: block; margin: 0 auto; }
+  .weather-main { text-align: center; }
+  #temp { font-size: 2.6rem; font-weight: 300; }
+  #desc { font-size: 1rem; margin: 2px 0 4px; }
+  #weather-extra { font-size: 0.9rem; color: #444; min-height: 1.2em; }
+  #weatherChart { height: 110px !important; margin-top: 6px; }
+  #animal-img { width: 100%; max-width: 220px; border-radius: 12px; display: block; margin: 0 auto; }
   .animal-name { text-align: center; font-size: 1rem; margin-top: 4px; font-weight: 500; }
   #tasks { list-style: none; }
   #tasks li { padding: 6px 0; border-bottom: 1px solid #eee; display: flex; align-items: center; gap: 8px; font-size: 0.95rem; }
   #tasks li.done { text-decoration: line-through; color: #aaa; }
   #tasks input[type=checkbox] { width: 18px; height: 18px; }
-  @media (max-width: 900px) {
-    main { flex-direction: column; }
-    aside { width: 100%; border-left: none; border-top: 1px solid #e5e5ea; max-height: 40vh; }
-  }
 </style>
 </head>
 <body>
 <header>
-  <h1>Otthon</h1>
+  <h1 id="header-title">Mai nap</h1>
   <div class="controls">
     <button id="btn-day" class="active" onclick="setView('day')">Nap</button>
     <button id="btn-week" onclick="setView('week')">Hét</button>
@@ -43,13 +46,17 @@
 </header>
 <main>
   <div id="calendar-container">
-    <iframe id="cal" src=""></iframe>
+    <div id="events"></div>
+    <iframe id="cal-iframe"></iframe>
   </div>
   <aside>
     <div class="section">
       <h2>Budapest</h2>
-      <div id="temp">--°</div>
-      <div id="desc">Betöltés...</div>
+      <div class="weather-main">
+        <div id="temp">--°</div>
+        <div id="desc">Betöltés...</div>
+        <div id="weather-extra"></div>
+      </div>
       <canvas id="weatherChart"></canvas>
     </div>
     <div class="section">
@@ -64,56 +71,132 @@
 </main>
 <script>
 const CAL_ID = "66d397498cf138ce71cbac68033b872a3f4f95dbd2f71594b0f2cd4f84f758f2@group.calendar.google.com";
+const ICS_URL = "https://calendar.google.com/calendar/ical/" + encodeURIComponent(CAL_ID) + "/public/basic.ics";
 const TZ = "Europe/Budapest";
-function todayStr() {
-  const d = new Date();
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return y + m + day;
-}
 function setView(mode) {
-  const base = `https://calendar.google.com/calendar/embed?src=${encodeURIComponent(CAL_ID)}&ctz=${TZ}`;
-  const extra = "&showTitle=0&showNav=1&showDate=1&showPrint=0&showTabs=0&showCalendars=0&showTz=0";
-  let src;
+  const eventsEl = document.getElementById("events");
+  const iframe = document.getElementById("cal-iframe");
   if (mode === "day") {
-    const t = todayStr();
-    src = base + "&mode=AGENDA&dates=" + t + "/" + t + extra;
+    eventsEl.style.display = "flex";
+    iframe.style.display = "none";
+    document.getElementById("header-title").textContent = "Mai nap";
+    loadTodayEvents();
   } else {
-    src = base + "&mode=WEEK" + extra;
+    eventsEl.style.display = "none";
+    iframe.style.display = "block";
+    document.getElementById("header-title").textContent = "Hét";
+    iframe.src = `https://calendar.google.com/calendar/embed?src=${encodeURIComponent(CAL_ID)}&ctz=${TZ}&mode=WEEK&showTitle=0&showNav=1&showDate=1&showPrint=0&showTabs=0&showCalendars=0`;
   }
-  document.getElementById("cal").src = src;
   document.getElementById("btn-day").classList.toggle("active", mode === "day");
   document.getElementById("btn-week").classList.toggle("active", mode === "week");
+}
+function parseICS(ics) {
+  const events = [];
+  const blocks = ics.split("BEGIN:VEVENT");
+  for (let i = 1; i < blocks.length; i++) {
+    const block = blocks[i].split("END:VEVENT")[0];
+    const get = (key) => {
+      const m = block.match(new RegExp(key + "[^:]*:(.+)", "i"));
+      return m ? m[1].trim().replace(/\\n/g, " ").replace(/\\,/g, ",") : "";
+    };
+    const summary = get("SUMMARY");
+    const dtstart = get("DTSTART");
+    const dtend = get("DTEND");
+    if (summary && dtstart) events.push({ summary, dtstart, dtend });
+  }
+  return events;
+}
+function parseICSDate(s) {
+  s = s.replace(/[^0-9TZ]/g, "");
+  if (s.length >= 8) {
+    const y = +s.slice(0,4), m = +s.slice(4,6)-1, d = +s.slice(6,8);
+    let h = 0, min = 0;
+    if (s.includes("T") && s.length >= 15) {
+      const t = s.split("T")[1];
+      h = +t.slice(0,2); min = +t.slice(2,4);
+    }
+    return new Date(Date.UTC(y, m, d, h, min));
+  }
+  return null;
+}
+async function loadTodayEvents() {
+  const el = document.getElementById("events");
+  el.innerHTML = '<div class="no-events">Betöltés...</div>';
+  try {
+    const res = await fetch(ICS_URL);
+    if (!res.ok) throw new Error();
+    const all = parseICS(await res.text());
+    const todayStr = new Date().toISOString().slice(0,10);
+    const todayEvents = all.filter(ev => {
+      const d = parseICSDate(ev.dtstart);
+      return d && d.toISOString().slice(0,10) === todayStr;
+    }).sort((a,b) => a.dtstart > b.dtstart ? 1 : -1);
+    if (!todayEvents.length) {
+      el.innerHTML = '<div class="no-events">Ma nincs esemény</div>';
+      return;
+    }
+    el.innerHTML = "";
+    todayEvents.forEach(ev => {
+      const d = parseICSDate(ev.dtstart);
+      let timeStr = "Egész nap";
+      if (d && ev.dtstart.includes("T")) {
+        timeStr = d.toLocaleTimeString("hu-HU", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Budapest" });
+        if (ev.dtend) {
+          const de = parseICSDate(ev.dtend);
+          if (de) timeStr += " – " + de.toLocaleTimeString("hu-HU", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Budapest" });
+        }
+      }
+      const div = document.createElement("div");
+      div.className = "event";
+      div.innerHTML = `<div class="event-time">${timeStr}</div><div class="event-title">${ev.summary}</div>`;
+      el.appendChild(div);
+    });
+  } catch (e) {
+    el.innerHTML = '<div class="no-events">Naptár nem elérhető</div>';
+  }
 }
 let weatherChart;
 async function loadWeather() {
   try {
-    const url = "https://api.open-meteo.com/v1/forecast?latitude=47.4979&longitude=19.0402&current=temperature_2m,weather_code&hourly=temperature_2m&timezone=Europe/Budapest&forecast_days=1";
+    const url = "https://api.open-meteo.com/v1/forecast?latitude=47.4979&longitude=19.0402&current=temperature_2m,weather_code&hourly=temperature_2m,precipitation&daily=temperature_2m_max,precipitation_sum&timezone=Europe/Budapest&forecast_days=1";
     const res = await fetch(url);
-    if (!res.ok) throw new Error("HTTP " + res.status);
+    if (!res.ok) throw new Error();
     const data = await res.json();
     const temp = Math.round(data.current.temperature_2m);
     const code = data.current.weather_code;
+    const maxTemp = Math.round(data.daily.temperature_2m_max[0]);
+    const precip = data.daily.precipitation_sum[0] || 0;
     document.getElementById("temp").textContent = temp + "°";
-    document.getElementById("desc").textContent = weatherDesc(code);
+    document.getElementById("desc").textContent = weatherIcon(code) + " " + weatherDesc(code);
+    let extra = "Max: " + maxTemp + "°";
+    if (precip >= 0.5) extra += " · " + precip.toFixed(1) + " mm";
+    document.getElementById("weather-extra").textContent = extra;
     const hours = data.hourly.time.map(t => new Date(t).getHours() + "h");
-    const temps = data.hourly.temperature_2m.map(t => Math.round(t));
+    const temps = data.hourly.temperature_2m.map(t => Math.round(t * 10) / 10);
     if (weatherChart) weatherChart.destroy();
     const ctx = document.getElementById("weatherChart").getContext("2d");
     weatherChart = new Chart(ctx, {
       type: "line",
-      data: { labels: hours, datasets: [{ data: temps, borderColor: "#007aff", backgroundColor: "rgba(0,122,255,0.15)", fill: true, tension: 0.3, pointRadius: 0, borderWidth: 2 }] },
+      data: { labels: hours, datasets: [{ data: temps, borderColor: "#007aff", backgroundColor: "rgba(0,122,255,0.12)", fill: true, tension: 0.4, pointRadius: 0, borderWidth: 2.5 }] },
       options: { plugins: { legend: { display: false } }, scales: { x: { ticks: { maxTicksLimit: 6, font: { size: 9 } }, grid: { display: false } }, y: { ticks: { font: { size: 9 } }, grid: { color: "#eee" } } }, maintainAspectRatio: false, responsive: true }
     });
   } catch (e) {
     document.getElementById("desc").textContent = "Időjárás nem elérhető";
-    document.getElementById("temp").textContent = "--°";
   }
 }
 function weatherDesc(code) {
   const map = { 0: "Derült", 1: "Főleg derült", 2: "Részben felhős", 3: "Felhős", 45: "Köd", 48: "Dérköd", 51: "Szitálás", 53: "Szitálás", 55: "Erős szitálás", 61: "Enyhe eső", 63: "Eső", 65: "Erős eső", 71: "Hó", 73: "Hó", 75: "Erős hó", 80: "Zápor", 81: "Zápor", 82: "Heves zápor", 95: "Zivatar" };
   return map[code] || "Változó";
+}
+function weatherIcon(code) {
+  if (code === 0 || code === 1) return "☀️";
+  if (code === 2) return "⛅";
+  if (code === 3) return "☁️";
+  if (code >= 45 && code <= 48) return "🌫️";
+  if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) return "🌧️";
+  if (code >= 71 && code <= 77) return "❄️";
+  if (code >= 95) return "⛈️";
+  return "🌤️";
 }
 const animals = [
   { name: "Vörös panda", img: "https://images.unsplash.com/photo-1564349683136-77e08dba1ef7?w=400&h=400&fit=crop" },
@@ -129,11 +212,11 @@ const animals = [
 ];
 function loadAnimal() {
   const today = new Date();
-  const dayOfYear = Math.floor((today - new Date(today.getFullYear(), 0, 0)) / 86400000) + 3;
+  const dayOfYear = Math.floor((today - new Date(today.getFullYear(), 0, 0)) / 86400000);
   const animal = animals[dayOfYear % animals.length];
   const img = document.getElementById("animal-img");
   img.src = animal.img;
-  img.onerror = () => { img.style.display = "none"; };
+  img.onerror = () => img.style.display = "none";
   document.getElementById("animal-name").textContent = animal.name;
 }
 const SHEET_CSV = "https://docs.google.com/spreadsheets/d/1i4Fa_yJvu0aLECjKeB5pYvhzXzmHTbr0T0u9FkmjIc0/export?format=csv&gid=0";
@@ -146,23 +229,17 @@ async function loadTasks() {
   ul.innerHTML = "";
   try {
     const res = await fetch(SHEET_CSV);
-    if (!res.ok) throw new Error("Sheet");
-    const text = await res.text();
-    const lines = text.trim().split("\n").slice(1);
+    if (!res.ok) throw new Error();
+    const lines = (await res.text()).trim().split("\n").slice(1);
     lines.forEach((line, idx) => {
       const parts = line.split(",").map(s => s.trim().replace(/^"|"$/g, ""));
       if (!parts[0]) return;
-      const text = parts[0];
-      const daysStr = parts[1] || "";
-      const dateCol = parts[2] || "";
+      const text = parts[0], daysStr = parts[1] || "", dateCol = parts[2] || "";
       let show = false;
       if (dateCol && dateCol === dateStr) show = true;
       else if (!dateCol) {
         if (!daysStr) show = true;
-        else {
-          const days = daysStr.split(",").map(d => parseInt(d.trim(), 10));
-          if (days.includes(day)) show = true;
-        }
+        else if (daysStr.split(",").map(d => parseInt(d.trim(),10)).includes(day)) show = true;
       }
       if (!show) return;
       const id = "t" + idx;
@@ -170,7 +247,7 @@ async function loadTasks() {
       const checked = !!saved[id];
       if (checked) li.classList.add("done");
       li.innerHTML = `<input type="checkbox" ${checked ? "checked" : ""}> <span>${text}</span>`;
-      li.querySelector("input").onchange = (e) => {
+      li.querySelector("input").onchange = e => {
         saved[id] = e.target.checked;
         localStorage.setItem("tasks_" + dateStr, JSON.stringify(saved));
         li.classList.toggle("done", e.target.checked);
@@ -188,7 +265,7 @@ loadTasks();
 setInterval(() => {
   loadWeather();
   loadTasks();
-  setView(document.getElementById("btn-day").classList.contains("active") ? "day" : "week");
+  if (document.getElementById("btn-day").classList.contains("active")) loadTodayEvents();
 }, 5 * 60 * 1000);
 </script>
 </body>
