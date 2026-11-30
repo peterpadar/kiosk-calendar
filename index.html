@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Otthoni Naptár</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: system-ui, -apple-system, sans-serif;
+    background: #f5f5f7;
+    color: #1d1d1f;
+    height: 100vh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  header {
+    background: #fff;
+    padding: 12px 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+    z-index: 10;
+  }
+  h1 { font-size: 1.4rem; font-weight: 600; }
+  .controls button {
+    background: #007aff;
+    color: white;
+    border: none;
+    padding: 8px 16px;
+    margin-left: 8px;
+    border-radius: 8px;
+    font-size: 0.95rem;
+    cursor: pointer;
+  }
+  .controls button.active { background: #0051d5; }
+  main {
+    flex: 1;
+    display: flex;
+    overflow: hidden;
+  }
+  #calendar-container {
+    flex: 1;
+    background: white;
+  }
+  #calendar-container iframe {
+    width: 100%;
+    height: 100%;
+    border: none;
+  }
+  aside {
+    width: 360px;
+    background: #fff;
+    border-left: 1px solid #e5e5ea;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    overflow-y: auto;
+  }
+  .section h2 {
+    font-size: 1rem;
+    margin-bottom: 8px;
+    color: #6e6e73;
+    font-weight: 500;
+  }
+  #temp { font-size: 2.4rem; font-weight: 300; text-align: center; }
+  #desc { text-align: center; margin-bottom: 8px; font-size: 1rem; }
+  #weatherChart { max-height: 140px; }
+  #animal-img {
+    width: 100%;
+    max-width: 280px;
+    border-radius: 16px;
+    display: block;
+    margin: 0 auto;
+  }
+  .animal-name { text-align: center; font-size: 1.1rem; margin-top: 6px; font-weight: 500; }
+  #tasks { list-style: none; }
+  #tasks li {
+    padding: 8px 0;
+    border-bottom: 1px solid #eee;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 1rem;
+  }
+  #tasks li.done { text-decoration: line-through; color: #aaa; }
+  #tasks input[type=checkbox] { width: 20px; height: 20px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Otthon</h1>
+  <div class="controls">
+    <button id="btn-day" class="active" onclick="setView('day')">Nap</button>
+    <button id="btn-week" onclick="setView('week')">Hét</button>
+  </div>
+</header>
+<main>
+  <div id="calendar-container">
+    <iframe id="cal" src=""></iframe>
+  </div>
+  <aside>
+    <div class="section">
+      <h2>Budapest</h2>
+      <div id="temp">--°</div>
+      <div id="desc">Betöltés...</div>
+      <canvas id="weatherChart"></canvas>
+    </div>
+    <div class="section">
+      <img id="animal-img" alt="">
+      <div class="animal-name" id="animal-name"></div>
+    </div>
+    <div class="section">
+      <h2>Teendők</h2>
+      <ul id="tasks"></ul>
+    </div>
+  </aside>
+</main>
+
+<script>
+const CAL_ID = "66d397498cf138ce71cbac68033b872a3f4f95dbd2f71594b0f2cd4f84f758f2@group.calendar.google.com";
+const TZ = "Europe/Budapest";
+
+function setView(mode) {
+  const base = `https://calendar.google.com/calendar/embed?src=${encodeURIComponent(CAL_ID)}&ctz=${TZ}&mode=`;
+  const views = { day: "AGENDA", week: "WEEK" };
+  document.getElementById("cal").src = base + (views[mode] || "AGENDA");
+  document.getElementById("btn-day").classList.toggle("active", mode === "day");
+  document.getElementById("btn-week").classList.toggle("active", mode === "week");
+}
+
+// Weather with hourly chart
+let weatherChart;
+async function loadWeather() {
+  try {
+    const res = await fetch("https://api.open-meteo.com/v1/forecast?latitude=47.4979&longitude=19.0402&current=temperature_2m,weather_code&hourly=temperature_2m&timezone=Europe/Budapest&forecast_days=1");
+    const data = await res.json();
+    const temp = Math.round(data.current.temperature_2m);
+    const code = data.current.weather_code;
+    document.getElementById("temp").textContent = temp + "°";
+    document.getElementById("desc").textContent = weatherDesc(code);
+
+    const hours = data.hourly.time.map(t => new Date(t).getHours() + ":00");
+    const temps = data.hourly.temperature_2m.map(t => Math.round(t));
+
+    if (weatherChart) weatherChart.destroy();
+    const ctx = document.getElementById("weatherChart").getContext("2d");
+    weatherChart = new Chart(ctx, {
+      type: "line",
+      data: {
+        labels: hours,
+        datasets: [{
+          data: temps,
+          borderColor: "#007aff",
+          backgroundColor: "rgba(0,122,255,0.1)",
+          fill: true,
+          tension: 0.3,
+          pointRadius: 2
+        }]
+      },
+      options: {
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { ticks: { maxTicksLimit: 8, font: { size: 10 } } },
+          y: { ticks: { font: { size: 10 } }, beginAtZero: false }
+        },
+        maintainAspectRatio: false
+      }
+    });
+  } catch (e) {
+    document.getElementById("desc").textContent = "Időjárás nem elérhető";
+  }
+}
+
+function weatherDesc(code) {
+  const map = {
+    0: "Derült", 1: "Főleg derült", 2: "Részben felhős", 3: "Felhős",
+    45: "Köd", 48: "Dérköd", 51: "Szitálás", 53: "Szitálás", 55: "Erős szitálás",
+    61: "Enyhe eső", 63: "Eső", 65: "Erős eső", 71: "Hó", 73: "Hó", 75: "Erős hó",
+    80: "Zápor", 81: "Zápor", 82: "Heves zápor", 95: "Zivatar"
+  };
+  return map[code] || "Változó";
+}
+
+const animals = [
+  { name: "Vörös panda", img: "https://images.unsplash.com/photo-1564349683136-77e08dba1ef7?w=400&h=400&fit=crop" },
+  { name: "Mosómedve", img: "https://images.unsplash.com/photo-1497752531616-c3afd9760a11?w=400&h=400&fit=crop" },
+  { name: "Vidra", img: "https://images.unsplash.com/photo-1615824996195-f780bba7cfab?w=400&h=400&fit=crop" },
+  { name: "Pingvin", img: "https://images.unsplash.com/photo-1551986782-d0169b3f8fa7?w=400&h=400&fit=crop" },
+  { name: "Koala", img: "https://images.unsplash.com/photo-1459262838948-3e2de6c1ec80?w=400&h=400&fit=crop" },
+  { name: "Fóka", img: "https://images.unsplash.com/photo-1504006833117-8886a355efbf?w=400&h=400&fit=crop" },
+  { name: "Nyúl", img: "https://images.unsplash.com/photo-1585110396000-c9ffd4e4b308?w=400&h=400&fit=crop" },
+  { name: "Mókus", img: "https://images.unsplash.com/photo-1507666405895-422eee7d517f?w=400&h=400&fit=crop" },
+  { name: "Láma", img: "https://images.unsplash.com/photo-1569288052389-dac9b01c9c05?w=400&h=400&fit=crop" },
+  { name: "Bagoly", img: "https://images.unsplash.com/photo-1543549790-8b5f4a028cfb?w=400&h=400&fit=crop" }
+];
+
+function loadAnimal() {
+  const today = new Date();
+  const dayOfYear = Math.floor((today - new Date(today.getFullYear(), 0, 0)) / 86400000);
+  const animal = animals[dayOfYear % animals.length];
+  document.getElementById("animal-img").src = animal.img;
+  document.getElementById("animal-name").textContent = animal.name;
+}
+
+const SHEET_CSV = "https://docs.google.com/spreadsheets/d/1i4Fa_yJvu0aLECjKeB5pYvhzXzmHTbr0T0u9FkmjIc0/export?format=csv&gid=0";
+
+async function loadTasks() {
+  const today = new Date();
+  const day = today.getDay();
+  const dateStr = today.toISOString().slice(0, 10);
+  const dateKey = dateStr;
+  const saved = JSON.parse(localStorage.getItem("tasks_" + dateKey) || "{}");
+
+  const ul = document.getElementById("tasks");
+  ul.innerHTML = "";
+
+  try {
+    const res = await fetch(SHEET_CSV);
+    const text = await res.text();
+    const lines = text.trim().split("\n").slice(1);
+
+    lines.forEach((line, idx) => {
+      const parts = line.split(",").map(s => s.trim().replace(/^"|"$/g, ""));
+      if (parts.length < 1 || !parts[0]) return;
+      const text = parts[0];
+      const daysStr = parts[1] || "";
+      const dateCol = parts[2] || "";
+
+      let show = false;
+      if (dateCol && dateCol === dateStr) {
+        show = true;
+      } else if (!dateCol) {
+        if (!daysStr) {
+          show = true;
+        } else {
+          const days = daysStr.split(",").map(d => parseInt(d.trim(), 10));
+          if (days.includes(day)) show = true;
+        }
+      }
+
+      if (!show) return;
+
+      const id = "t" + idx;
+      const li = document.createElement("li");
+      const checked = saved[id] || false;
+      if (checked) li.classList.add("done");
+      li.innerHTML = `<input type="checkbox" ${checked ? "checked" : ""}> <span>${text}</span>`;
+      li.querySelector("input").onchange = (e) => {
+        saved[id] = e.target.checked;
+        localStorage.setItem("tasks_" + dateKey, JSON.stringify(saved));
+        li.classList.toggle("done", e.target.checked);
+      };
+      ul.appendChild(li);
+    });
+  } catch (e) {
+    ul.innerHTML = "<li>Teendők nem elérhetők (Sheet megosztás?)</li>";
+  }
+}
+
+setView("day");
+loadWeather();
+loadAnimal();
+loadTasks();
+
+setInterval(() => {
+  loadWeather();
+  loadTasks();
+  const iframe = document.getElementById("cal");
+  iframe.src = iframe.src;
+}, 5 * 60 * 1000);
+</script>
+</body>
+</html>
