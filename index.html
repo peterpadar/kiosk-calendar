@@ -15,10 +15,16 @@
   .controls button.active { background: #0051d5; }
   main { flex: 1; display: flex; min-height: 0; }
   #calendar-container { flex: 1; min-width: 0; background: white; overflow-y: auto; padding: 12px 16px; }
-  #events { display: flex; flex-direction: column; gap: 10px; }
-  .event { background: #f0f4ff; border-left: 5px solid #007aff; border-radius: 10px; padding: 14px 16px; }
-  .event-time { font-size: 0.95rem; color: #555; margin-bottom: 4px; }
-  .event-title { font-size: 1.35rem; font-weight: 600; line-height: 1.3; }
+  #events { display: flex; flex-direction: column; gap: 12px; }
+  .event { background: #f0f4ff; border-left: 6px solid #007aff; border-radius: 12px; padding: 18px 20px; }
+  .event-time { font-size: 1.1rem; color: #555; margin-bottom: 6px; font-weight: 500; }
+  .event-title { font-weight: 600; line-height: 1.25; }
+  .event.few { font-size: 1.8rem; }
+  .event.few .event-title { font-size: 2.1rem; }
+  .event.medium { font-size: 1.4rem; }
+  .event.medium .event-title { font-size: 1.7rem; }
+  .event.many { font-size: 1.15rem; }
+  .event.many .event-title { font-size: 1.35rem; }
   .no-events { font-size: 1.2rem; color: #888; padding: 20px; text-align: center; }
   #cal-iframe { width: 100%; height: 100%; border: none; display: none; }
   aside { width: 320px; flex-shrink: 0; background: #fff; border-left: 1px solid #e5e5ea; padding: 16px; display: flex; flex-direction: column; gap: 16px; overflow-y: auto; }
@@ -110,6 +116,7 @@ async function loadTodayEvents() {
       return;
     }
     el.innerHTML = "";
+    const sizeClass = items.length <= 3 ? "few" : items.length <= 6 ? "medium" : "many";
     items.forEach(ev => {
       let timeStr = "Egész nap";
       if (ev.start.dateTime) {
@@ -121,7 +128,7 @@ async function loadTodayEvents() {
         }
       }
       const div = document.createElement("div");
-      div.className = "event";
+      div.className = "event " + sizeClass;
       div.innerHTML = `<div class="event-time">${timeStr}</div><div class="event-title">${ev.summary || "(nincs cím)"}</div>`;
       el.appendChild(div);
     });
